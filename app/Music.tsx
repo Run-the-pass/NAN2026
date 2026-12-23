@@ -1,63 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-
-const storageKey = "slime-restaurant-music";
-const changeEvent = "slime-restaurant-music-change";
-const splashEndEvent = "slime-restaurant-splash-end";
-// 음악과 효과음을 따로 끄고 조절한다. 한 벌로 저장해 이벤트도 하나만 쓴다.
-const defaults = { enabled: true, volume: 0.35, sfxEnabled: true, sfxVolume: 0.35 };
-const defaultJson = JSON.stringify(defaults);
-type Settings = typeof defaults;
-
-function readSettings(): Settings {
-  try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) ?? "{}") };
-  } catch {
-    return defaults;
-  }
-}
-
-function saveSettings(settings: Settings) {
-  localStorage.setItem(storageKey, JSON.stringify(settings));
-  window.dispatchEvent(new CustomEvent(changeEvent, { detail: settings }));
-}
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { clampVolume, onSoundChange, readSound, saveSound, useSound } from "./sound-settings";
+import { SPLASH_END_EVENT } from "./Splash";
 
 export default function Music({ src }: { src: string }) {
   const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const apply = (settings = readSettings(), afterSplash = false) => {
-      if (!afterSplash && document.querySelector(".splash")) {
-        audio.pause();
-        return;
-      }
-      audio.volume = Math.min(1, Math.max(0, settings.volume));
-      if (settings.enabled) void audio.play().catch(() => undefined);
+    const audio = audioRef.current!;
+    const apply = () => {
+      const { enabled, volume } = readSound();
+      audio.volume = clampVolume(volume);
+      // 로고가 덮여 있는 동안은 조용히 기다린다.
+      if (enabled && !document.querySelector(".splash:not([data-leaving])")) void audio.play().catch(() => undefined);
       else audio.pause();
     };
-    const changed = (event: Event) =>
-      apply((event as CustomEvent<Settings>).detail);
-    const resume = () => apply();
-    const finishSplash = () => {
+    const restart = () => {
       audio.currentTime = 0;
-      apply(readSettings(), true);
+      apply();
     };
-
     audio.load();
     apply();
-    window.addEventListener(changeEvent, changed);
-    window.addEventListener(splashEndEvent, finishSplash);
-    window.addEventListener("pointerdown", resume, { once: true });
-    window.addEventListener("keydown", resume, { once: true });
+    const forget = onSoundChange(apply);
+    window.addEventListener(SPLASH_END_EVENT, restart);
+    // 브라우저는 첫 입력 전에는 소리를 막는다.
+    window.addEventListener("pointerdown", apply, { once: true });
+    window.addEventListener("keydown", apply, { once: true });
     return () => {
-      window.removeEventListener(changeEvent, changed);
-      window.removeEventListener(splashEndEvent, finishSplash);
-      window.removeEventListener("pointerdown", resume);
-      window.removeEventListener("keydown", resume);
+      forget();
+      window.removeEventListener(SPLASH_END_EVENT, restart);
+      window.removeEventListener("pointerdown", apply);
+      window.removeEventListener("keydown", apply);
       audio.pause();
     };
   }, [src]);
@@ -65,42 +40,26 @@ export default function Music({ src }: { src: string }) {
   return <audio ref={audioRef} src={src} loop preload="auto" hidden />;
 }
 
-// 왼쪽 스피커 아이콘이 켜기·끄기를 겸하고 오른쪽에 음량 슬라이더가 온다.
-function SoundRow({
-  label,
-  on,
-  volume,
-  onToggle,
-  onVolume,
-}: {
+// 앞의 그림이 켜기·끄기를 겸한다. 음량은 홈을 따라 손잡이를 민다.
+function SoundRow({ label, art, on, volume, onToggle, onVolume }: {
   label: string;
+  art: string;
   on: boolean;
   volume: number;
   onToggle: () => void;
   onVolume: (volume: number) => void;
 }) {
+  const percent = Math.round(clampVolume(volume) * 100);
   return (
     <div className="sound-row" data-off={on ? undefined : ""}>
-      <button
-        className="sound-toggle"
-        type="button"
-        aria-pressed={on}
-        aria-label={`${label} ${on ? "끄기" : "켜기"}`}
-        onClick={onToggle}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={on ? "/ui/sound-on.png" : "/ui/sound-off.png"} alt="" />
+      <button type="button" className="sound-toggle" aria-pressed={on} aria-label={`${label} ${on ? "끄기" : "켜기"}`} onClick={onToggle}>
+        <img src={`/ui/${art}${on ? "" : "-off"}.png`} alt="" />
       </button>
       <label>
-        <span>{label} {Math.round(volume * 100)}%</span>
+        <span>{label}<b>{on ? percent : "꺼짐"}</b></span>
         <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={volume}
-          disabled={!on}
-          aria-label={`${label} 음량`}
+          type="range" min="0" max="1" step="0.05" value={volume} disabled={!on}
+          style={{ "--value": `${percent}%` } as CSSProperties}
           onChange={(event) => onVolume(Number(event.target.value))}
         />
       </label>
@@ -108,144 +67,58 @@ function SoundRow({
   );
 }
 
-export function MusicSettings({
-  variant,
-  open: controlledOpen,
-  onOpenChange,
-  onRetry,
-}: {
-  variant: "home" | "game";
+// 설정. 가스레인지 손잡이를 돌려 연다. 초점 가두기와 Esc 닫기는 브라우저의 <dialog>가 맡는다.
+export function SettingsButton({ home = false, open, onOpenChange, onRetry }: {
+  // 첫 화면에는 홈 링크가 필요 없다.
+  home?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onRetry?: () => void;
 }) {
-  const drawerRef = useRef<HTMLElement>(null);
-  const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [own, setOwn] = useState(false);
+  const shown = open ?? own;
+  const change = onOpenChange ?? setOwn;
+  const sound = useSound();
+
   useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement;
-    drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
-  }, [open]);
-  const changeOpen = (next: boolean) => {
-    if (controlledOpen === undefined) setInternalOpen(next);
-    onOpenChange?.(next);
-  };
-  useEffect(() => {
-    if (!open || controlledOpen !== undefined) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setInternalOpen(false);
-        onOpenChange?.(false);
-      }
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [open, controlledOpen, onOpenChange]);
-  const stored = useSyncExternalStore(
-    (notify) => {
-      window.addEventListener(changeEvent, notify);
-      window.addEventListener("storage", notify);
-      return () => {
-        window.removeEventListener(changeEvent, notify);
-        window.removeEventListener("storage", notify);
-      };
-    },
-    () => localStorage.getItem(storageKey) ?? defaultJson,
-    () => defaultJson,
-  );
-  let settings = defaults;
-  try { settings = { ...defaults, ...JSON.parse(stored) }; } catch { settings = defaults; }
+    if (shown && !dialog.current!.open) dialog.current!.showModal();
+    if (!shown) dialog.current!.close();
+  }, [shown]);
 
   return (
-    <div className={`music-settings music-settings-${variant}`}>
-      <button
-        className={variant === "home" ? "home-menu-button settings-trigger" : "game-settings-trigger art-button"}
-        type="button"
-        aria-expanded={open}
-        aria-controls={`${variant}-music-settings`}
-        onClick={() => changeOpen(!open)}
-      >
-        {variant === "home" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src="/home/setting.svg" width={964} height={574} alt="설정" />
-        ) : (
-          // 게임 안 설정은 톱니까지 그려진 정사각 버튼 그림 하나로 끝난다.
-          <span className="sr-only">설정</span>
-        )}
+    <>
+      <button type="button" className="knob" aria-haspopup="dialog" aria-expanded={shown} onClick={() => change(true)}>
+        <i aria-hidden />설정
       </button>
-      <div
-        className="settings-overlay"
-        data-open={open ? "" : undefined}
-        aria-hidden={!open}
-        inert={!open}
-        onPointerDown={(event) => {
-          if (event.target === event.currentTarget) changeOpen(false);
-        }}
+      <dialog
+        ref={dialog}
+        className="settings"
+        aria-label="설정"
+        onClose={() => change(false)}
+        onClick={(event) => { if (event.target === event.currentTarget) change(false); }}
       >
-        <section
-          ref={drawerRef}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              changeOpen(false);
-            }
-            if (event.key !== "Tab") return;
-            const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], input:not(:disabled)")];
-            const first = controls[0];
-            const last = controls.at(-1);
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last?.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first?.focus();
-            }
-          }}
-          id={`${variant}-music-settings`}
-          className="settings-drawer"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={`${variant}-music-settings-title`}
-        >
-          <header>
-            <strong id={`${variant}-music-settings-title`}>소리 설정</strong>
-            <button
-              type="button"
-              className="settings-close"
-              onClick={() => changeOpen(false)}
-              aria-label="소리 설정 닫기"
-            >
-              ×
-            </button>
-          </header>
+        <div className="window">
+          <button type="button" className="close" aria-label="설정 닫기" onClick={() => change(false)} />
+          <h2><img src="/text/setting.png" alt="설정" /></h2>
           <SoundRow
-            label="음악"
-            on={settings.enabled}
-            volume={settings.volume}
-            onToggle={() => saveSettings({ ...settings, enabled: !settings.enabled })}
-            onVolume={(volume) => saveSettings({ ...settings, volume })}
+            label="음악" art="music" on={sound.enabled} volume={sound.volume}
+            onToggle={() => saveSound({ ...sound, enabled: !sound.enabled })}
+            onVolume={(volume) => saveSound({ ...sound, volume })}
           />
           <SoundRow
-            label="효과음"
-            on={settings.sfxEnabled}
-            volume={settings.sfxVolume}
-            onToggle={() => saveSettings({ ...settings, sfxEnabled: !settings.sfxEnabled })}
-            onVolume={(sfxVolume) => saveSettings({ ...settings, sfxVolume })}
+            label="효과음" art="sfx" on={sound.sfxEnabled} volume={sound.sfxVolume}
+            onToggle={() => saveSound({ ...sound, sfxEnabled: !sound.sfxEnabled })}
+            onVolume={(sfxVolume) => saveSound({ ...sound, sfxVolume })}
           />
-          {onRetry && (
-            <button type="button" className="settings-retry-button art-button" onClick={onRetry}>
-              재도전
-            </button>
+          {!home && (
+            <div className="settings-actions">
+              {onRetry && <button type="button" className="button button-retry" onClick={onRetry}><img src="/ui/retry.png" alt="" />처음부터</button>}
+              <Link className="button button-leave" href="../"><img src="/ui/house.png" alt="" />홈 화면으로</Link>
+            </div>
           )}
-          {variant === "game" && (
-            <Link className="settings-home-link art-button" href="../">
-              홈 화면으로
-            </Link>
-          )}
-        </section>
-      </div>
-    </div>
+        </div>
+      </dialog>
+    </>
   );
 }

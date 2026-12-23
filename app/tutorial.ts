@@ -77,7 +77,7 @@ const cleanDish = (carried: Carried) => isDish(carried) && carried.status === "c
 const filledTutorialDish = (carried: Carried) =>
   isDish(carried) && carried.status === "filled" && carried.content === TUTORIAL_FOOD;
 
-// 썰은 양배추가 도마·손·테이블·그릇 어디에 있든 조리는 끝난 것이다.
+// 썬 양배추가 도마·손·테이블·그릇 어디에 있든 조리는 끝난 것이다.
 const choppedExists = (state: GameState) =>
   Object.values(state.stoves).some((items) => items?.includes(TUTORIAL_FOOD)) ||
   Object.values(state.actors).some((actor) => actor?.carrying.some(
@@ -224,7 +224,7 @@ export function tutorialCue(
       return waitForTurn(state, WATER, {
         id: "TAKE_PLATED_FOOD",
         speaker: "water",
-        text: "퐁당이를 누르고, 썰은 양배추를 클릭하세요.",
+        text: "퐁당이를 누르고, 썬 양배추를 누르세요.",
         station: platedTable,
         actor: WATER,
       });
@@ -235,7 +235,7 @@ export function tutorialCue(
       return waitForTurn(state, WATER, {
         id: "TAKE_CLEAN_DISH",
         speaker: "water",
-        text: "퐁당이를 클릭하고, 그릇 상자를 눌러 그릇을 꺼내주세요. 퐁당이는 그릇과 세척을 맡아요.",
+        text: "퐁당이를 누르고, 그릇 상자를 눌러 그릇을 꺼내 주세요. 퐁당이는 그릇과 세척을 맡아요.",
         station: stationIdOf("dish-rack"),
         actor: WATER,
       });
@@ -253,7 +253,7 @@ export function tutorialCue(
       return waitForTurn(state, looseHolder, {
         id: "PUT_FOOD_ON_TABLE",
         speaker: state.actors[looseHolder]!.typeId,
-        text: "푸름이는 썰은 양배추를 노란색 화살표가 가리키는 테이블에 올려주세요.",
+        text: "푸름이는 썬 양배추를 노란색 화살표가 가리키는 테이블에 올려주세요.",
         station: emptyTable(state),
         actor: looseHolder,
       });
@@ -274,7 +274,7 @@ export function tutorialCue(
     return {
       id: "SELECT_EARTH",
       speaker: "earth",
-      text: "푸름이를 클릭해보시겠어요?",
+      text: "푸름이를 눌러 보시겠어요?",
       actor: EARTH,
     };
   }
@@ -298,7 +298,7 @@ export function tutorialCue(
     return waitForTurn(state, EARTH, {
       id: "PICK_CABBAGE",
       speaker: "earth",
-      text: "이제 상자를 클릭해 양배추를 집어보세요.",
+      text: "이제 상자를 눌러 양배추를 집어 보세요.",
       station: stationIdOf("cabbage-box"),
     });
   }
@@ -314,14 +314,14 @@ export function tutorialCue(
     return waitForTurn(state, EARTH, {
       id: "PLACE_CABBAGE",
       speaker: "earth",
-      text: "도마를 클릭해 양배추를 내려놓으세요.",
+      text: "도마를 눌러 양배추를 올리세요. 행동력이 남으면 바로 썰어요.",
       station: stationIdOf("stove"),
     });
   }
   return waitForTurn(state, EARTH, {
     id: "CHOP_CABBAGE",
     speaker: "earth",
-    text: "도마를 다시 한 번 클릭해 양배추를 썰어보세요.",
+    text: "도마를 다시 눌러 양배추를 썰어 보세요.",
     station: stationIdOf("stove"),
   });
 }

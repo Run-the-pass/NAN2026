@@ -1,0 +1,264 @@
+{
+ "policy": [
+  0.05748,
+  0.02112,
+  0.04147,
+  0.02845,
+  0.01077,
+  0.11605,
+  0.0272,
+  0.00509,
+  0.37166,
+  -0.03258,
+  0.00044,
+  0.01236,
+  0.00962,
+  -0.05798,
+  0.01798,
+  0.00587,
+  0.03639,
+  -0.00243
+ ],
+ "history": [
+  {
+   "generation": 1,
+   "games": 585,
+   "mean": 0.226,
+   "best": 0.463
+  },
+  {
+   "generation": 2,
+   "games": 1170,
+   "mean": 0.279,
+   "best": 0.531
+  },
+  {
+   "generation": 3,
+   "games": 1755,
+   "mean": 0.367,
+   "best": 0.564
+  },
+  {
+   "generation": 4,
+   "games": 2340,
+   "mean": 0.387,
+   "best": 0.528
+  },
+  {
+   "generation": 5,
+   "games": 2925,
+   "mean": 0.565,
+   "best": 0.807
+  },
+  {
+   "generation": 6,
+   "games": 3510,
+   "mean": 0.345,
+   "best": 0.485
+  },
+  {
+   "generation": 7,
+   "games": 4095,
+   "mean": 0.565,
+   "best": 0.729
+  },
+  {
+   "generation": 8,
+   "games": 4680,
+   "mean": 0.665,
+   "best": 0.845
+  },
+  {
+   "generation": 9,
+   "games": 5265,
+   "mean": 0.498,
+   "best": 0.679
+  },
+  {
+   "generation": 10,
+   "games": 5850,
+   "mean": 0.557,
+   "best": 0.76
+  },
+  {
+   "generation": 11,
+   "games": 6435,
+   "mean": 0.643,
+   "best": 0.838
+  },
+  {
+   "generation": 12,
+   "games": 7020,
+   "mean": 0.494,
+   "best": 0.669
+  },
+  {
+   "generation": 13,
+   "games": 7605,
+   "mean": 0.627,
+   "best": 0.767
+  },
+  {
+   "generation": 14,
+   "games": 8190,
+   "mean": 0.713,
+   "best": 0.872
+  },
+  {
+   "generation": 15,
+   "games": 8775,
+   "mean": 0.696,
+   "best": 0.814
+  },
+  {
+   "generation": 16,
+   "games": 9360,
+   "mean": 0.647,
+   "best": 0.752
+  },
+  {
+   "generation": 17,
+   "games": 9945,
+   "mean": 0.597,
+   "best": 0.761
+  },
+  {
+   "generation": 18,
+   "games": 10530,
+   "mean": 0.809,
+   "best": 0.972
+  },
+  {
+   "generation": 19,
+   "games": 11115,
+   "mean": 0.565,
+   "best": 0.683
+  },
+  {
+   "generation": 20,
+   "games": 11700,
+   "mean": 0.674,
+   "best": 0.798
+  },
+  {
+   "generation": 21,
+   "games": 12285,
+   "mean": 0.612,
+   "best": 0.733
+  },
+  {
+   "generation": 22,
+   "games": 12870,
+   "mean": 0.677,
+   "best": 0.835
+  },
+  {
+   "generation": 23,
+   "games": 13455,
+   "mean": 0.772,
+   "best": 0.926
+  },
+  {
+   "generation": 24,
+   "games": 14040,
+   "mean": 0.827,
+   "best": 0.975
+  },
+  {
+   "generation": 25,
+   "games": 14625,
+   "mean": 0.606,
+   "best": 0.704
+  },
+  {
+   "generation": 26,
+   "games": 15210,
+   "mean": 0.513,
+   "best": 0.643
+  },
+  {
+   "generation": 27,
+   "games": 15795,
+   "mean": 0.796,
+   "best": 0.926
+  },
+  {
+   "generation": 28,
+   "games": 16380,
+   "mean": 0.758,
+   "best": 0.91
+  },
+  {
+   "generation": 29,
+   "games": 16965,
+   "mean": 0.524,
+   "best": 0.615
+  },
+  {
+   "generation": 30,
+   "games": 17550,
+   "mean": 0.727,
+   "best": 0.812
+  },
+  {
+   "generation": 31,
+   "games": 18135,
+   "mean": 0.71,
+   "best": 0.805
+  },
+  {
+   "generation": 32,
+   "games": 18720,
+   "mean": 0.598,
+   "best": 0.665
+  },
+  {
+   "generation": 33,
+   "games": 19305,
+   "mean": 0.579,
+   "best": 0.675
+  },
+  {
+   "generation": 34,
+   "games": 19890,
+   "mean": 0.706,
+   "best": 0.791
+  },
+  {
+   "generation": 35,
+   "games": 20475,
+   "mean": 0.673,
+   "best": 0.747
+  },
+  {
+   "generation": 36,
+   "games": 21060,
+   "mean": 0.825,
+   "best": 0.881
+  },
+  {
+   "generation": 37,
+   "games": 21645,
+   "mean": 0.67,
+   "best": 0.819
+  },
+  {
+   "generation": 38,
+   "games": 22230,
+   "mean": 0.706,
+   "best": 0.786
+  },
+  {
+   "generation": 39,
+   "games": 22815,
+   "mean": 0.644,
+   "best": 0.75
+  },
+  {
+   "generation": 40,
+   "games": 23400,
+   "mean": 0.537,
+   "best": 0.573
+  }
+ ]
+}

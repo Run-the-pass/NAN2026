@@ -17,7 +17,7 @@
     },
     {
       "id": "1",
-      "turnLimit": 18,
+      "turnLimit": 24,
       "stars": [
         2,
         3,
@@ -27,36 +27,36 @@
         "shredded-cabbage",
         "shredded-carrot",
         "salad",
-        "salad"
+        "shredded-cabbage"
       ]
     },
     {
       "id": "2",
-      "turnLimit": 15,
+      "turnLimit": 17,
       "stars": [
         2,
         3,
         4
       ],
       "orders": [
-        "roasted-potato",
-        "fried-mushroom",
         "grilled-mushroom",
-        "fried-potato"
+        "fried-mushroom",
+        "fried-potato",
+        "roasted-potato"
       ]
     },
     {
       "id": "3",
-      "turnLimit": 20,
+      "turnLimit": 22,
       "stars": [
         3,
         4,
         5
       ],
       "orders": [
-        "salad",
-        "grilled-mushroom",
         "fried-potato",
+        "grilled-mushroom",
+        "salad",
         "strawberry-smoothie",
         "banana-smoothie"
       ]

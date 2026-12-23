@@ -1,55 +1,56 @@
 "use client";
 
 import { useState } from "react";
-import {
-  defaultStages,
-  ENDLESS_ORDER_TURN_BONUS,
-  ENDLESS_TURN_LIMIT,
-  gameModes,
-  type GameMode,
-} from "../game/core";
+import { defaultStages, gameModes, itemLabel, type GameMode, type SlimeTypeId, type Stage } from "../game/core";
+import type { Speaker } from "./dialogue-script";
+import { SettingsButton } from "./Music";
+import { Dish } from "./Orders";
 import { endlessUnlocked, shiftStars, stageUnlocked, type StageProgress } from "./progress";
-import { MusicSettings } from "./Music";
+import SlimeSprite from "./SlimeSprite";
 
-// 모드 하나. 나무 판 그림이 버튼 전체이고 글자는 그 위에 얹는다.
-function ModePlate({
-  mode,
-  progress,
-  onPick,
-}: {
-  mode: GameMode;
-  progress: StageProgress;
-  onPick: (id: GameMode["id"]) => void;
-}) {
-  const stars = shiftStars(progress);
-  const open = mode.ready && (mode.id === "shift" || endlessUnlocked(progress));
-  const note =
-    mode.id === "shift"
-      ? `별 ${stars.have} / ${stars.max}`
-      : open
-        ? `${ENDLESS_TURN_LIMIT}턴 · 주문마다 +${ENDLESS_ORDER_TURN_BONUS}턴`
-        : "아르바이트를 끝내면 열립니다";
+const Stars = ({ have }: { have: number }) => (
+  <span className="stars" aria-hidden>
+    {[0, 1, 2].map((index) => <img key={index} src={index < have ? "/ui/star-on.png" : "/ui/star-off.png"} alt="" />)}
+  </span>
+);
+
+// 노점마다 주인이 있다. 차양 색도 주인을 따른다.
+const keepers: SlimeTypeId[] = ["earth", "water", "fire", "lightning"];
+
+// 열린 노점은 받을 주문을 진열장에 그대로 늘어놓는다. 못 여는 곳은 셔터와 자물쇠로만 알린다.
+function Stall({ stage, keeper, progress, onPick }: { stage: Stage; keeper: SlimeTypeId; progress: StageProgress; onPick: () => void }) {
+  const open = stageUnlocked(progress, stage.id);
+  const stars = progress[stage.id] ?? 0;
+  const foods = stage.orders.map(({ foodId }) => foodId);
+  const shelf = Math.ceil(foods.length / 2);
+  const tutorial = stage.id === "0";
   return (
     <button
       type="button"
-      className="mode-plate"
-      data-mode={mode.id}
-      data-locked={open ? undefined : ""}
+      className="shop stall"
       disabled={!open}
-      aria-label={`${mode.name} ${note}`}
-      onClick={() => onPick(mode.id)}
+      style={{ backgroundImage: `url(/ui/stall-${keeper}${open ? "" : "-shut"}.png)` }}
+      aria-label={open
+        ? `${tutorial ? "튜토리얼" : `스테이지 ${stage.id}`}, ${[...new Set(foods.map(itemLabel))].join(", ")}, 별 ${stars}개`
+        : `스테이지 ${stage.id} 잠김`}
+      onClick={onPick}
     >
-      <b>{mode.name}</b>
-      {mode.id === "shift" ? (
-        <small className="mode-plate-stars" aria-hidden>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/ui/star-yellow.png" alt="" />
-          <span>{stars.have} / {stars.max}</span>
-        </small>
-      ) : <small>{note}</small>}
+      <img className="stall-number" src={`/text/stage-number-${stage.id}.png`} alt="" />
+      {open ? (
+        <>
+          <span className="shop-crew"><SlimeSprite who={keeper} mood={stars ? "happy" : "idle"} /></span>
+          {[foods.slice(0, shelf), foods.slice(shelf)].map((row, index) => (
+            <span key={index} className="stall-shelf">{row.map((item, at) => <Dish key={at} item={item} />)}</span>
+          ))}
+          <Stars have={stars} />
+        </>
+      ) : <Lock />}
     </button>
   );
 }
+
+const Lock = () => <img className="shop-lock" src="/ui/lock.png" alt="" />;
+const crews: Record<GameMode["id"], Speaker[]> = { shift: ["water", "chief", "earth"], endless: ["fire", "lightning"] };
 
 export default function StageSelect({
   progress,
@@ -61,71 +62,46 @@ export default function StageSelect({
   onBack: () => void;
 }) {
   const [showStages, setShowStages] = useState(false);
+  const stars = shiftStars(progress);
   return (
-    <main className="stage-select" data-screen={showStages ? "stages" : "modes"}>
-      <header className="stage-select-bar">
-        <button
-          type="button"
-          className="stage-select-back art-button"
-          onClick={() => showStages ? setShowStages(false) : onBack()}
-        >
-          ← 뒤로
+    <main className="scene select">
+      <header className="select-bar">
+        <button type="button" className="button" onClick={() => (showStages ? setShowStages(false) : onBack())}>
+          <img src="/ui/back.png" alt="" />뒤로
         </button>
-        <MusicSettings variant="game" />
+        <h1>
+          <img src={showStages ? "/text/stage-select-title.png" : "/text/mode-select-title.png"} alt={showStages ? "스테이지 선택" : "모드 선택"} />
+        </h1>
+        <SettingsButton />
       </header>
-      <h1><span className="sr-only">{showStages ? "스테이지 선택" : "모드 선택"}</span></h1>
-      {showStages ? (
-        <div className="stage-cards">
-          {defaultStages().map((stage) => {
-            const unlocked = stageUnlocked(progress, stage.id);
-            const stars = progress[stage.id] ?? 0;
+      <div className="shops">
+        {showStages
+          ? defaultStages().map((stage, index) => (
+            <Stall key={stage.id} stage={stage} keeper={keepers[index % keepers.length]!} progress={progress} onPick={() => onPick(stage.id)} />
+          ))
+          : gameModes.map(({ id, name }) => {
+            const open = id === "shift" || endlessUnlocked(progress);
             return (
               <button
+                key={id}
                 type="button"
-                className="stage-card"
-                key={stage.id}
-                data-tutorial={stage.id === "0" ? "" : undefined}
-                data-locked={unlocked ? undefined : ""}
-                disabled={!unlocked}
-                aria-label={unlocked
-                  ? `${stage.id === "0" ? "튜토리얼 스테이지 0" : `스테이지 ${stage.id}`}${stars ? `, 별 ${stars}개` : ""}`
-                  : `스테이지 ${stage.id} 잠김`}
-                onClick={() => onPick(stage.id)}
+                className="shop mode"
+                disabled={!open}
+                aria-label={!open ? `${name} 잠김` : id === "shift" ? `${name}, 별 ${stars.max}개 중 ${stars.have}개` : name}
+                style={{ backgroundImage: `url(/ui/shop-${id}${open ? "" : "-shut"}.png)` }}
+                onClick={() => (id === "shift" ? setShowStages(true) : onPick(id))}
               >
-                {unlocked ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="stage-number" src={`/ui/stage-number-${stage.id}.png`} alt="" aria-hidden />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img className="stage-lock" src="/ui/stage-lock.png" alt="" aria-hidden />
-                )}
-                {stars > 0 && (
-                  <span className="stage-card-stars" aria-hidden>
-                    {Array.from({ length: stars }, (_, index) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={index} src="/ui/star-yellow.png" alt="" />
-                    ))}
-                  </span>
-                )}
+                <b>{name}</b>
+                {open ? (
+                  <>
+                    <span className="shop-crew">{crews[id].map((who) => <SlimeSprite key={who} who={who} mood={who === "chief" ? "happy" : "idle"} />)}</span>
+                    {id === "shift" && <span className="mode-stars"><img src="/ui/star-on.png" alt="" />{stars.have}/{stars.max}</span>}
+                  </>
+                ) : <Lock />}
               </button>
             );
           })}
-        </div>
-      ) : (
-        <div className="mode-plates">
-          {gameModes.map((mode) => (
-            <ModePlate
-              key={mode.id}
-              mode={mode}
-              progress={progress}
-              onPick={(id) => {
-                if (id === "shift") setShowStages(true);
-                else onPick(id);
-              }}
-            />
-          ))}
-        </div>
-      )}
+      </div>
     </main>
   );
 }

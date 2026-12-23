@@ -44,4 +44,5 @@ next-env.d.ts
 /work/
 /.test-dist/
 /.simulate-dist/
+/.qa-dist/
 /docs-workspace/

@@ -155,8 +155,6 @@ function drawBalance() {
     ]),
     group("주문", [
       numberField("동시에 보이는 수", () => b.orders.activeOrderCount, (v) => { b.orders.activeOrderCount = v; }, 1),
-      selectField("주문에 없는 음식", ["reject", "discard"], () => b.orders.invalidSubmission,
-        (v) => { b.orders.invalidSubmission = v; }, (v) => v === "reject" ? "거절한다" : "버린다"),
       checkField("주문 소진 시 바로 종료", () => b.orders.endRoundWhenOrdersDone,
         (v) => { b.orders.endRoundWhenOrdersDone = v; }),
     ]),

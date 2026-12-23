@@ -1,4 +1,10 @@
-import { RUSH_TURNS_LEFT, activeOrders, type GameState } from "../game/core.js";
+import {
+  RUSH_TURNS_LEFT,
+  activeOrders,
+  stationType,
+  type GameState,
+  type StationInstanceId,
+} from "../game/core.js";
 
 export type GameSoundCue =
   | "round-start"
@@ -6,6 +12,7 @@ export type GameSoundCue =
   | "round-clear"
   | "low-time"
   | "chop"
+  | "grill"
   | "wash"
   | "pick-item"
   | "food-submit"
@@ -13,15 +20,10 @@ export type GameSoundCue =
   | "new-order"
   | "trash"
   | "incinerate"
-  | "fire-start"
-  | "fire-extinguish"
   | "move";
 
 const submitted = (state: GameState) =>
   state.orders.reduce((total, order) => total + order.submittedCount, 0);
-
-const burning = (state: GameState) =>
-  Object.values(state.fires).some((fire) => fire?.onFire);
 
 // 진행도가 오른 설비가 있는지. 턴제는 작업자를 잡아 두지 않으므로 작업이
 // 일어났는지를 작업자가 아니라 진행도 변화로 본다.
@@ -55,13 +57,15 @@ export function gameSoundCues(
     cues.push("low-time");
   }
   // 한 번에 끝나는 작업은 진행도가 0에서 0으로 보이므로 완료 상태도 함께 본다.
-  if (
-    progressed(previous.workstations, next.workstations) ||
-    Object.entries(next.workstations).some(([id, workstation]) =>
-      previous.workstations[id as keyof GameState["workstations"]]?.status !== "COMPLETE" &&
-      workstation?.status === "COMPLETE"
-    )
-  ) cues.push("chop");
+  for (const [key, after] of Object.entries(next.workstations)) {
+    const id = key as StationInstanceId;
+    const before = previous.workstations[id];
+    const worked =
+      after!.progress > (before?.progress ?? 0) ||
+      (after!.status === "COMPLETE" && before?.status !== "COMPLETE");
+    // 도마는 써는 소리, 화덕과 튀김기는 굽는 소리.
+    if (worked) cues.push(stationType(id) === "stove" ? "chop" : "grill");
+  }
   if (
     progressed(previous.washers, next.washers) ||
     Object.entries(next.washers).some(([id, washer]) => {
@@ -94,8 +98,6 @@ export function gameSoundCues(
       incinerator?.count === 0
     )
   ) cues.push("incinerate");
-  if (!burning(previous) && burning(next)) cues.push("fire-start");
-  if (burning(previous) && !burning(next)) cues.push("fire-extinguish");
   if (
     Object.keys(next.actors).some((id) => {
       const actorId = id as keyof GameState["actors"];

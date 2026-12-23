@@ -25,10 +25,6 @@
     "turnLimit": 20,
     "orderTurnBonus": 3
   },
-  "ingredients": {
-    "max": 4,
-    "perTurn": 1
-  },
   "dish": {
     "initialCount": 5,
     "rackCapacity": 5,
@@ -41,8 +37,7 @@
   },
   "orders": {
     "activeOrderCount": 2,
-    "invalidSubmission": "reject",
     "endRoundWhenOrdersDone": true
   },
-  "rushTurnsLeft": 10
+  "rushTurnsLeft": 5
 }

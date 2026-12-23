@@ -9,10 +9,12 @@ import {
   isWalkable,
   moveActor,
   moveTargets,
+  neighboursOf,
   occupantOf,
   resolveStationTarget,
   slimeTypes,
   squadActorIds,
+  tileKeyOf,
   type ActorId,
   type GameState,
   type SlimeTypeId,
@@ -21,15 +23,6 @@ import {
   type StationInstanceId,
   type TilePosition,
 } from "./core.js";
-
-const neighbours = ({ col, row }: TilePosition): TilePosition[] => [
-  { col, row: row - 1 },
-  { col: col - 1, row },
-  { col: col + 1, row },
-  { col, row: row + 1 },
-];
-
-const tileKey = ({ col, row }: TilePosition) => `${col},${row}`;
 
 // 설비 옆 칸까지의 최단 경로. 게임 규칙이 아니라 스크립트 편의라서
 // 코어가 아니라 여기 둔다. 플레이어는 화면에서 한 칸씩 직접 찍는다.
@@ -41,18 +34,18 @@ function pathToStation(
   const actor = state.actors[actorId]!;
   const goals = new Set(
     station.tiles
-      .flatMap((tile) => neighbours(tile))
+      .flatMap(neighboursOf)
       .filter(isWalkable)
-      .map(tileKey),
+      .map(tileKeyOf),
   );
   const start: TilePosition = { col: actor.col, row: actor.row };
-  if (goals.has(tileKey(start))) return [];
-  const cameFrom = new Map<string, TilePosition | null>([[tileKey(start), null]]);
+  if (goals.has(tileKeyOf(start))) return [];
+  const cameFrom = new Map<string, TilePosition | null>([[tileKeyOf(start), null]]);
   const queue: TilePosition[] = [start];
   while (queue.length > 0) {
     const tile = queue.shift()!;
-    for (const next of neighbours(tile)) {
-      const key = tileKey(next);
+    for (const next of neighboursOf(tile)) {
+      const key = tileKeyOf(next);
       if (cameFrom.has(key) || !isWalkable(next) || occupantOf(state, next)) continue;
       cameFrom.set(key, tile);
       if (goals.has(key)) {
@@ -60,7 +53,7 @@ function pathToStation(
         for (
           let step: TilePosition | null = tile;
           step;
-          step = cameFrom.get(tileKey(step)) ?? null
+          step = cameFrom.get(tileKeyOf(step)) ?? null
         ) {
           path.unshift(step);
         }
@@ -105,7 +98,7 @@ function makeWay(
   station: StationInstance,
 ): GameState {
   const floors = station.tiles
-    .flatMap((tile) => neighbours(tile))
+    .flatMap(neighboursOf)
     .filter(isWalkable);
   const free = (current: GameState) =>
     floors.some((tile) => {
