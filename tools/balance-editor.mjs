@@ -9,24 +9,24 @@ const HOST = "127.0.0.1";
 const PORT = 4174;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const htmlPath = resolve(root, "tools/balance-editor.html");
-const corePath = resolve(root, "game/core.ts");
+const dataPath = resolve(root, "game/data.ts");
 const files = {
   balance: resolve(root, "game/balance.json"),
   recipes: resolve(root, "game/recipes.json"),
   stages: resolve(root, "game/stages.json"),
 };
 
-// 아이템·설비·속성 목록은 core.ts가 원본이다. 편집기가 따로 베껴 두면
+// 아이템·설비·속성 목록은 data.ts가 원본이다. 편집기가 따로 베껴 두면
 // 한쪽만 바뀌어 어긋나므로 파일에서 읽어 온다. 형식이 바뀌면 바로 터진다.
 function listFrom(source, name) {
   const match = source.match(new RegExp(`export const ${name}[^=]*=\\s*\\[([\\s\\S]*?)\\];`));
-  if (!match) throw new Error(`core.ts에서 ${name}을(를) 찾지 못했습니다.`);
+  if (!match) throw new Error(`data.ts에서 ${name}을(를) 찾지 못했습니다.`);
   return [...match[1].matchAll(/"([^"]+)"/g)].map((one) => one[1]);
 }
 
 function labelsFrom(source, name) {
   const match = source.match(new RegExp(`export const ${name}[^=]*=\\s*\\{([\\s\\S]*?)\\n\\};`));
-  if (!match) throw new Error(`core.ts에서 ${name}을(를) 찾지 못했습니다.`);
+  if (!match) throw new Error(`data.ts에서 ${name}을(를) 찾지 못했습니다.`);
   const labels = {};
   for (const [, key, value] of match[1].matchAll(/^\s*"?([\w-]+)"?:\s*"([^"]*)"/gm)) {
     labels[key] = value;
@@ -35,13 +35,15 @@ function labelsFrom(source, name) {
 }
 
 async function catalog() {
-  const source = await readFile(corePath, "utf8");
+  const source = await readFile(dataPath, "utf8");
+  const itemLabels = labelsFrom(source, "itemLabels");
+  const stationLabels = labelsFrom(source, "stationLabels");
   return {
-    items: listFrom(source, "allItems"),
-    stations: listFrom(source, "allStations"),
+    items: Object.keys(itemLabels),
+    stations: Object.keys(stationLabels),
     elements: listFrom(source, "allElements"),
-    itemLabels: labelsFrom(source, "itemLabels"),
-    stationLabels: labelsFrom(source, "stationLabels"),
+    itemLabels,
+    stationLabels,
     // 조리 기구만 레시피의 대상이 된다.
     cooktops: listFrom(source, "cooktopStations").concat("blender", "table"),
   };
@@ -82,7 +84,6 @@ function validate({ balance, recipes, stages }, list) {
   say(whole(balance.incinerator?.capacity, 1), "소각기 용량은 1 이상이어야 합니다.");
   const orders = balance.orders ?? {};
   say(whole(orders.activeOrderCount, 1), "동시 노출 주문 수는 1 이상이어야 합니다.");
-  say(["reject", "discard"].includes(orders.invalidSubmission), "잘못된 제출 처리 값이 올바르지 않습니다.");
   say(typeof orders.endRoundWhenOrdersDone === "boolean", "주문 소진 시 종료 값이 올바르지 않습니다.");
   say(whole(balance.rushTurnsLeft, 0), "마감 임박 턴은 0 이상이어야 합니다.");
 

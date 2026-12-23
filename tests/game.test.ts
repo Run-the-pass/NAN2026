@@ -1,19 +1,21 @@
 import { pointerToastAnchor, rotatedPointerPosition } from "../app/pointer-position.js";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { assetManifest } from "../app/asset-manifest.js";
 import { simulate, actAt } from "../game/cli.js";
 import { activeActorIds, finishTutorial, prepareTutorialState, roundRank, tutorialAllowsStation, tutorialCue, tutorialDone, tutorialMoveOptions } from "../app/tutorial.js";
 import { actionPointLines, dialogueParts, finalLines, stageOpeningLines } from "../app/dialogue-script.js";
+import { passed, stationClip, stationEffects, stepsFor, waitingFor } from "../app/kitchen-view.js";
+import { noticeOf } from "../app/narration.js";
+import { act, acted, cueOf, finishScene, openRound, passTurn, sceneOf } from "../app/round.js";
 import { parseSession } from "../game/session.js";
 import recipeData from "../game/recipes.json" with { type: "json" };
 import stageData from "../game/stages.json" with { type: "json" };
-import { authoredFaceLayout, facingFromDelta, slimeSvg, type Facing } from "../app/slime-art.js";
 import { gameMusicSource } from "../app/music-source.js";
 import { gameSoundCues } from "../app/sound-events.js";
 import { sanitizeProgress, stageUnlocked } from "../app/progress.js";
-import { arrowLayoutFor, dialogueArrowLayout } from "../app/tutorial-arrow-layout.js";
+import { arrowLayoutFor } from "../app/tutorial-arrow-layout.js";
 import {
   ENDLESS_ORDER_TURN_BONUS,
   ENDLESS_TURN_LIMIT,
@@ -21,6 +23,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   RUSH_TURNS_LEFT,
+  orderConfig,
   actionCost,
   actionPointsPerTurn,
   endTurn,
@@ -33,6 +36,7 @@ import {
   moveActor,
   moveOptions,
   moveTargets,
+  neighboursOf,
   nextReadyActor,
   occupantOf,
   slimeTypes,
@@ -47,7 +51,6 @@ import {
   upcomingOrders,
   dishConfig,
   isDish,
-  orderConfig,
   recipes,
   allRecipes,
   stageRank,
@@ -66,6 +69,7 @@ import {
   stationInstancesByType,
   stationInActionRange,
   type ActorId,
+  type Carried,
   type GameState,
   type Order,
   type Stage,
@@ -91,6 +95,12 @@ const oneStage = (
   { id: "1-1", orders, turnLimit, stars: [pass, pass + 1, pass + 2] },
 ];
 
+// 재료를 올려 완성한다. 걸어가느라 행동력이 모자라 올리기만 했으면 한 번 더 누른다.
+function cookAt(state: GameState, who: ActorId, station: typeof stoveId) {
+  const placed = actAt(state, who, station);
+  return placed.workstations[station]!.status === "COMPLETE" ? placed : actAt(placed, who, station);
+}
+
 // 한 마리가 감자 하나를 굽고 제출하는 한 바퀴. 손에 그릇이 남아 있으면
 // 빈 테이블에 먼저 내려놓는다.
 function cookAndSubmit(start: GameState, actorId: ActorId = "earth-1") {
@@ -102,8 +112,7 @@ function cookAndSubmit(start: GameState, actorId: ActorId = "earth-1") {
     if (free) state = actAt(state, actorId, free.id);
   }
   state = actAt(state, actorId, "potato-box");
-  state = actAt(state, actorId, "stove");   // 재료 올리기
-  state = actAt(state, actorId, "stove");   // 썰기 (한 턴)
+  state = cookAt(state, actorId, stoveId);
   state = actAt(state, actorId, "stove");   // 완성품 회수
   state = actAt(state, actorId, "dish-rack");
   return actAt(state, actorId, "submission");
@@ -260,6 +269,69 @@ test("재료 상자마다 다른 재료를 꺼낸다", () => {
   assert.deepEqual(other.actors["water-1"]!.carrying, ["carrot"]);
 });
 
+test("맡은 슬라임이 넣으면 이어서 일하고, 결과는 따로 두 번 누른 것과 같다", () => {
+  const blenderId = stationInstancesByType.blender[0].id;
+  const dirty = { id: "d", status: "dirty" as const, content: null };
+  const cases: [ActorId, string, Carried][] = [
+    ["earth-1", stoveId, "potato"],
+    ["water-1", blenderId, "banana"],
+    ["water-1", washerId, dirty],
+  ];
+  for (const [who, station, held] of cases) {
+    const type = stationInstances.find(({ id }) => id === station)!;
+    const tile = type.tiles.flatMap(neighboursOf).find(isWalkable)!;
+    const ready = (actionPoints: number): GameState => {
+      const state = initialState(1, ["earth", "water"]);
+      return { ...state, actors: { ...state.actors, [who]: { ...state.actors[who]!, ...tile, carrying: [held], actionPoints } } };
+    };
+    const use = (state: GameState) => interactActor(state, who, type.id);
+    const refill = (state: GameState): GameState =>
+      ({ ...state, actors: { ...state.actors, [who]: { ...state.actors[who]!, actionPoints: 1 } } });
+    const once = use(ready(2));
+    const twice = use(refill(use(ready(1))));
+    assert.deepEqual(once, twice);
+    // 행동력이 모자라거나 맡은 슬라임이 아니면 넣기만 한다.
+    assert.notDeepEqual(use(ready(1)), once);
+    assert.equal(use(ready(1)).actors[who]!.acts, 1);
+    assert.equal(once.actors[who]!.acts, 2);
+  }
+});
+
+test("슬라임은 쓰는 설비를 바라보고, 오간 물건 하나만 날아간다", () => {
+  for (const station of stationInstances) {
+    for (const tile of station.tiles.flatMap(neighboursOf).filter(isWalkable)) {
+      const start = initialState(1, ["earth"]);
+      const state = { ...start, actors: { "earth-1": { ...start.actors["earth-1"]!, ...tile, facing: "down" as const } } };
+      const after = interactActor(state, "earth-1", station.id);
+      if (after.refusal) continue;
+      const { facing } = after.actors["earth-1"]!;
+      const [col, row] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[facing] as [number, number];
+      assert.ok(station.tiles.some((one) => one.col === tile.col + col && one.row === tile.row + row), station.id);
+    }
+  }
+  const clean = { id: "d", status: "clean" as const, content: null };
+  const filled = { id: "d", status: "filled" as const, content: "salad" as const };
+  assert.deepEqual(passed(undefined, "potato"), { item: "potato", toHand: true });
+  assert.deepEqual(passed(filled, undefined), { item: filled, toHand: false });
+  assert.deepEqual(passed("salad", filled), { item: clean, toHand: true });
+  assert.deepEqual(passed(clean, filled), { item: "salad", toHand: true });
+  assert.deepEqual(passed(filled, clean), { item: "salad", toHand: false });
+  assert.equal(passed(clean, clean), null);
+});
+
+test("알림은 별, 추가 턴, 턴이 바뀐 순간에만 뜬다", () => {
+  const start = initialState(1, ["earth"], defaultStages(), 1);
+  const later = endTurn(start);
+  assert.equal(noticeOf(start, start), null);
+  assert.equal(noticeOf(start, later)?.text, `${later.turnsLeft}턴 남음`);
+  assert.equal(noticeOf(later, start), null); // 되돌렸다.
+  const [pass] = currentStage(start).stars;
+  assert.equal(noticeOf({ ...start, filled: pass! - 1 }, { ...later, filled: pass! })?.text, "별 1개");
+  assert.equal(noticeOf({ ...start, turnsLeft: RUSH_TURNS_LEFT + 1 }, { ...later, turnsLeft: RUSH_TURNS_LEFT }), null);
+  const endless = initialEndlessState(1);
+  assert.equal(noticeOf(endless, { ...endless, filled: 1 })?.text, `+${ENDLESS_ORDER_TURN_BONUS}턴`);
+});
+
 test("튀김기와 화덕은 도마와 같은 규칙으로 돈다", () => {
   const fryerId = stationInstancesByType.fryer[0].id;
   const ovenId = stationInstancesByType.oven[0].id;
@@ -270,9 +342,7 @@ test("튀김기와 화덕은 도마와 같은 규칙으로 돈다", () => {
     { id: "a", foodId: "fried-mushroom", targetCount: 1, submittedCount: 0 },
   ]));
   state = actAt(state, "lightning-1", mushroomBoxId);
-  state = actAt(state, "lightning-1", fryerId);
-  assert.deepEqual(state.stoves[fryerId], ["mushroom"]);
-  state = actAt(state, "lightning-1", fryerId);
+  state = cookAt(state, "lightning-1", fryerId);
   assert.deepEqual(state.stoves[fryerId], ["fried-mushroom"]);
 
   // 같은 버섯이 화덕에서는 구이가 된다.
@@ -280,8 +350,7 @@ test("튀김기와 화덕은 도마와 같은 규칙으로 돈다", () => {
     { id: "a", foodId: "grilled-mushroom", targetCount: 1, submittedCount: 0 },
   ]));
   oven = actAt(oven, "fire-1", mushroomBoxId);
-  oven = actAt(oven, "fire-1", ovenId);
-  oven = actAt(oven, "fire-1", ovenId);
+  oven = cookAt(oven, "fire-1", ovenId);
   assert.deepEqual(oven.stoves[ovenId], ["grilled-mushroom"]);
 
   // 레시피가 정한 속성이 아니면 돌릴 수 없다.
@@ -695,6 +764,7 @@ test("썬 당근과 썬 양배추를 한 접시에 올리면 샐러드가 된다
   const picked = actAt(mixed, "water-1", tableId);
   const submitted = actAt(picked, "water-1", stationInstancesByType.submission[0].id);
   assert.equal(submitted.filled, 1);
+  assert.match(submitted.lastEvent!, /^음식 주문 완료 — 1\//);
 });
 
 test("썬 당근과 썬 양배추는 접시 없이 테이블에서 샐러드로 합쳐진다", () => {
@@ -752,12 +822,6 @@ test("효과음은 조리·세척·음식 제출을 구분한다", () => {
     ),
   };
   assert.ok(gameSoundCues(state, submitted).includes("food-submit"));
-  const burning = {
-    ...state,
-    fires: { ...state.fires, [stoveId]: { onFire: true } },
-  };
-  assert.ok(gameSoundCues(state, burning).includes("fire-start"));
-  assert.ok(gameSoundCues(burning, state).includes("fire-extinguish"));
 });
 
 test("감자를 썰어 제출하면 주문 수가 오른다", () => {
@@ -1046,54 +1110,91 @@ test("CLI는 식당 상호작용을 결정론적으로 재현한다", () => {
   assert.ok(first.turn > 1);
 });
 
-test("슬라임 아트는 네 속성색과 방향별 얼굴을 만든다", () => {
-  const colors = new Set(
-    (["water", "fire", "lightning", "earth"] as const).map(
-      (id) => slimeSvg(id, "down").match(/stop-color="(#[0-9a-f]{6})"/)![1],
-    ),
-  );
-  assert.equal(colors.size, 4);
-  const face = (type: "water" | "lightning", facing: Facing) =>
-    slimeSvg(type, facing).match(/translate\((-?\d+) /)?.[1] ?? null;
-  assert.equal(Number(face("lightning", "left")) < 0, true);
-  assert.equal(Number(face("lightning", "right")) > 0, true);
-  assert.equal(Number(face("water", "left")) < 0, true);
-  assert.equal(Number(face("water", "right")) > 0, true);
-  assert.equal(facingFromDelta(9, -2, "down"), "right");
-  assert.deepEqual(authoredFaceLayout("down"), {
-    eyeOffsetX: 33,
-    eyeY: 17,
-    eyeRadius: 11,
-    blinkY: 16,
-    blinkWidth: 22,
-    blinkHeight: 5,
-    mouthY: 31,
-    mouthRadius: 15,
-    x: -1,
-    y: 0,
-    blink: false,
-  });
-  assert.equal(authoredFaceLayout("left")!.x, -30);
-  assert.equal(authoredFaceLayout("right")!.x, 29);
-  assert.equal(authoredFaceLayout("down", true)!.blink, true);
-  assert.equal(authoredFaceLayout("up"), null);
+test("지도가 쓰는 그림은 모든 상태에서 아틀라스에 들어 있다", () => {
+  const atlas = JSON.parse(readFileSync(new URL("../../public/art/kitchen.json", import.meta.url), "utf8")) as { frames: { filename: string }[] };
+  const names = new Set(atlas.frames.map(({ filename }) => filename));
+  for (const effect of ["fx:lift", "fx:coins", "lantern:glow"]) {
+    assert.ok(names.has(`${effect}:0`) && names.has(`${effect}:1`), effect);
+  }
+  let state = initialState(7, ["water", "fire", "lightning", "earth"]);
+  const check = () => {
+    for (const station of stationInstances) {
+      const clip = stationClip(state, station);
+      assert.ok(names.has(`${clip}:0`), clip);
+    }
+  };
+  check();
+  for (let count = 1; count <= incineratorConfig.capacity; count += 1) {
+    for (const incinerator of Object.values(state.incinerators)) incinerator!.count = count;
+    check();
+  }
+  const blender = stationInstances.find(({ type }) => type === "blender")!;
+  for (const fruit of ["banana", "strawberry"] as const) {
+    for (const [water, food] of [[false, null], [true, null], [true, `${fruit}-smoothie`]] as const) {
+      state = { ...state, blenders: { [blender.id]: { fruit, water, food } } };
+      check();
+      // 과일만 들면 물, 물까지 차면 전기를 기다린다. 다 되면 아무도 기다리지 않는다.
+      assert.equal(waitingFor(state, blender), food ? null : water ? "lightning" : "water");
+    }
+  }
+  for (const typeId of ["water", "fire", "lightning", "earth"]) {
+    for (const mood of ["idle", "blink", "walk", "work", "pick", "tired"]) {
+      for (const facing of ["down", "side", "up"]) assert.ok(names.has(`slime-${typeId}:${mood}-${facing}:0`));
+    }
+    assert.ok(names.has(`slime-${typeId}:happy:0`));
+  }
+});
+
+test("주문표는 날재료부터 순서대로 적고, 이펙트는 바뀐 설비에서만 난다", () => {
   assert.deepEqual(
-    {
-      offset: authoredFaceLayout("down", false, "lightning")!.eyeOffsetX,
-      radius: authoredFaceLayout("down", false, "lightning")!.eyeRadius,
-      mouthY: authoredFaceLayout("down", false, "lightning")!.mouthY,
-    },
-    { offset: 42, radius: 14, mouthY: 28 },
+    stepsFor("salad").map(({ items, station, workers }) => [items.join("+"), station, workers.join()]),
+    [
+      ["shredded-carrot".replace("shredded-", ""), "stove", "earth"],
+      ["cabbage", "stove", "earth"],
+      ["shredded-carrot+shredded-cabbage", "table", ""],
+    ].sort((one, two) => stepsFor("salad").findIndex(({ items }) => items.join("+") === one[0]) - stepsFor("salad").findIndex(({ items }) => items.join("+") === two[0])),
   );
-  assert.deepEqual(
-    {
-      offset: authoredFaceLayout("down", false, "earth")!.eyeOffsetX,
-      radius: authoredFaceLayout("down", false, "earth")!.eyeRadius,
-      mouthY: authoredFaceLayout("down", false, "earth")!.mouthY,
-    },
-    { offset: 41, radius: 13, mouthY: 24 },
-  );
-  assert.match(slimeSvg("water"), /stroke-width="49"/);
+  const before = initialState(3, ["earth"]);
+  const stove = stationInstances.find(({ type }) => type === "stove")!;
+  const placed = { ...before, stoves: { ...before.stoves, [stove.id]: ["cabbage" as const] } };
+  assert.deepEqual(stationEffects(before, before), []);
+  assert.deepEqual(stationEffects(before, placed), [{ id: stove.id, fx: ["place"] }]);
+  const done = {
+    ...placed,
+    stoves: { ...before.stoves, [stove.id]: ["shredded-cabbage" as const] },
+    workstations: { ...before.workstations, [stove.id]: { status: "COMPLETE" as const, progress: 0 } },
+  };
+  assert.deepEqual(stationEffects(placed, done), [{ id: stove.id, work: "work", fx: ["chips", "shine"] }]);
+});
+
+test("이야기는 순서대로 한 번씩 나오고, 되돌리면 그때의 판으로 돌아간다", () => {
+  let round = openRound("0");
+  assert.equal(sceneOf(round)?.id, "opening");
+  assert.equal(cueOf(round), null);
+  round = finishScene(round);
+  assert.equal(cueOf(round)?.id, "SELECT_EARTH");
+  round = { ...round, selected: "earth-1" };
+  assert.equal(sceneOf(round)?.id, "earth-info");
+  round = finishScene(round);
+  assert.equal(sceneOf(round), null);
+  // 갈 수 없는 칸은 되돌릴 행동이 아니다.
+  const refused = act(round, (state) => moveActor(state, "earth-1", { col: 0, row: 0 }));
+  assert.equal(acted(round, refused), false);
+  const far = moveOptions(round.state, "earth-1").find(({ cost }) => cost === 2)!;
+  const moved = act(round, (state) => moveActor(state, "earth-1", far));
+  assert.equal(acted(round, moved), true);
+  // 첫 턴에 행동력을 다 쓰면 턴을 넘기지 않고 행동력부터 설명한다.
+  assert.equal(moved.state.turn, 1);
+  assert.equal(sceneOf(moved)?.id, "action-points");
+  assert.equal(finishScene(moved).state.turn, 2);
+  // 일반 판은 고른 슬라임이 지치면 다음 슬라임으로 넘어간다.
+  let shift = finishScene(openRound("1"));
+  assert.equal(sceneOf(shift), null);
+  shift = passTurn(shift);
+  const first = shift.selected!;
+  const tired = { ...shift.state, actors: { ...shift.state.actors, [first]: { ...shift.state.actors[first]!, actionPoints: 0 } } };
+  assert.notEqual(act({ ...shift, state: tired }, (state) => state).selected, first);
+  assert.equal(sceneOf(openRound("1", true)), null);
 });
 
 test("그릇은 고유 ID로 생성되고 누구나 하나씩 든다", () => {
@@ -1209,19 +1310,6 @@ test("주문에 없는 음식은 설정대로 처리하고 진행도를 올리�
   ));
   assert.equal(rejected.orders[0].submittedCount, 0);
   assert.equal(rejected.filled, 0);
-
-  const saved = orderConfig.invalidSubmission;
-  try {
-    orderConfig.invalidSubmission = "discard";
-    const discarded = actAt(state, "lightning-1", "submission");
-    // 처분한 그릇도 손을 떠나 즉시 반납대로 간다.
-    assert.deepEqual(discarded.actors["lightning-1"]!.carrying, []);
-    assert.equal(discarded.dishReturns[dishReturnId]!.length, 1);
-    assert.equal(discarded.orders[0].submittedCount, 0);
-    assert.equal(discarded.filled, 0);
-  } finally {
-    orderConfig.invalidSubmission = saved;
-  }
 });
 
 test("스테이지가 정한 세 지점에서 별이 하나씩 오른다", () => {
@@ -1464,7 +1552,12 @@ test("튜토리얼은 첫 양배추 제출까지 한 번에 한 가지만 시킨
   state = nextTurn(state);
   assert.equal(step(state, "earth-1"), "MOVE_TO_CUTTING_BOARD");
 
-  state = actAt(state, "earth-1", stoveId);
+  // 도마 앞에 설 때 행동력이 하나 남으므로 올리기만 되고, 써는 것은 다음 턴에 배운다.
+  const atBoard = {
+    ...state,
+    actors: { ...state.actors, "earth-1": { ...state.actors["earth-1"]!, col: 3, row: 2, actionPoints: 1 } },
+  };
+  state = nextTurn(interactActor(atBoard, "earth-1", stoveId));
   assert.equal(step(state, "earth-1"), "CHOP_CABBAGE");
   state = actAt(state, "earth-1", stoveId);
   state = nextTurn(state);
@@ -1587,17 +1680,14 @@ test("튜토리얼 화살표와 쿠키 진행도는 조절·검증된 값만 쓴
   assert.equal(selectEarth.side, "left");
   assert.equal(selectEarth.offsetRow, -0.2);
   assert.equal(selectEarth.bobY, 0);
-  assert.equal(arrowLayoutFor("PICK_CABBAGE")!.bobX > 0, true);
+  assert.equal(arrowLayoutFor("PICK_CABBAGE")!.side, "top");
   assert.equal(arrowLayoutFor("PUT_FOOD_ON_TABLE")!.side, "bottom");
-  assert.equal(arrowLayoutFor("TAKE_CLEAN_DISH")!.side, "bottom");
-  assert.equal(arrowLayoutFor("TAKE_CLEAN_DISH")!.offsetRow, -0.2);
+  assert.equal(arrowLayoutFor("TAKE_CLEAN_DISH")!.side, "right");
+  assert.equal(arrowLayoutFor("SUBMIT_ORDER")!.side, "left");
   assert.equal(arrowLayoutFor("PLATE_AT_TABLE")!.side, "bottom");
   assert.equal(arrowLayoutFor("PLATE_AT_TABLE")!.offsetCol, 0);
   assert.equal(arrowLayoutFor("TAKE_PLATED_FOOD")!.side, "bottom");
   assert.equal(arrowLayoutFor("TAKE_PLATED_FOOD")!.bobY < 0, true);
-  assert.equal(dialogueArrowLayout.clock!.rotate, "180deg");
-  assert.equal(dialogueArrowLayout.clock!.top, "var(--clock-arrow-top, clamp(96px, 14vh, 104px))");
-  assert.equal(dialogueArrowLayout.clock!["--arrow-y"], "-12px");
   assert.deepEqual(
     sanitizeProgress({
       stars: { "0": 3, "1": 7, nope: 2 },

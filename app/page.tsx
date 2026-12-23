@@ -1,79 +1,54 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useRef } from "react";
-import Music, { MusicSettings } from "./Music";
+import Music, { SettingsButton } from "./Music";
+import SlimeSprite from "./SlimeSprite";
+
+const tools = [["음악 제작", "Suno", "https://suno.com/"], ["효과음 제작", "ElevenLabs", "https://elevenlabs.io/"]];
 
 export default function Home() {
-  const creditsRef = useRef<HTMLDialogElement>(null);
-
+  const credits = useRef<HTMLDialogElement>(null);
   return (
-    <main className="home-screen">
+    <main className="scene home">
       <Music src="/music/home.mp3" />
-      <h1 className="sr-only">슬라임 레스토랑</h1>
-      <MusicSettings variant="home" />
+      <h1><img src="/text/logo.png" alt="슬라임 레스토랑" /></h1>
+      <nav aria-label="메인 메뉴">
+        <Link className="sign" href="/game"><img src="/text/start.png" alt="시작하기" /></Link>
+        <SettingsButton home />
+        <button type="button" className="button button-retry" aria-haspopup="dialog" onClick={() => credits.current?.showModal()}>
+          <img src="/ui/star-on.png" alt="" />크레딧
+        </button>
+      </nav>
 
-      <div className="home-stage">
-        <img className="home-logo" src="/home/logo.svg" width={1594} height={986} alt="슬라임 레스토랑" />
-
-        <nav className="home-menu" aria-label="메인 메뉴">
-          <Link className="home-menu-button home-start" href="/game">
-            <img src="/home/start.svg" width={1555} height={523} alt="시작하기" />
-          </Link>
-        </nav>
-        <button
-          type="button"
-          className="home-menu-button home-credits"
-          aria-label="크레딧"
-          aria-haspopup="dialog"
-          onClick={() => creditsRef.current?.showModal()}
-        ></button>
-        <dialog
-          ref={creditsRef}
-          className="credits-dialog"
-          aria-labelledby="credits-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) event.currentTarget.close();
-          }}
-        >
-          <form method="dialog" className="credits-card">
-            <button type="submit" className="credits-close" aria-label="크레딧 닫기">×</button>
-            <h2 id="credits-title">
-              <img src="/ui/credits-button-text.png" width={1690} height={731} alt="크레딧" />
-            </h2>
-            <div className="credits-logo-paper">
-              <img src="/team-logo.png" width={1024} height={1722} alt="슬라임 노동조합 로고" />
-            </div>
-            <h3>슬라임 노동조합</h3>
-            <p className="credits-members">이정민   윤정호</p>
-            <dl className="credits-tools">
-              <div>
-                <dt>음악 제작</dt>
-                <dd>
-                  <a href="https://suno.com/" target="_blank" rel="noreferrer">
-                    Suno <img src="/ui/link.png" width={1536} height={1024} alt="" />
-                  </a>
-                </dd>
-              </div>
-              <div>
-                <dt>효과음 제작</dt>
-                <dd>
-                  <a href="https://elevenlabs.io/" target="_blank" rel="noreferrer">
-                    ElevenLabs <img src="/ui/link.png" width={1536} height={1024} alt="" />
-                  </a>
-                </dd>
-              </div>
-            </dl>
-          </form>
-        </dialog>
-        <img className="home-desk" src="/home/potion-desk.svg" alt="" />
-        <img className="home-cauldron-bubble cauldron-bubble-1" src="/home/cauldron-bubble.svg" alt="" />
-        <img className="home-cauldron-bubble cauldron-bubble-2" src="/home/cauldron-bubble.svg" alt="" />
-        <img className="home-cauldron-bubble cauldron-bubble-3" src="/home/cauldron-bubble.svg" alt="" />
-        <img className="home-cauldron" src="/home/cauldron.svg" alt="" />
-        <img className="home-slime" src="/home/green-slime.svg" alt="통통 튀는 초록 슬라임" />
+      {/* 주방 식구들이 가마솥 곁에서 논다. */}
+      <div className="home-crew" aria-hidden>
+        <SlimeSprite who="water" /><SlimeSprite who="earth" />
+        <i className="cauldron" />
+        <SlimeSprite who="chief" mood="happy" /><SlimeSprite who="lightning" /><SlimeSprite who="fire" />
       </div>
+
+      <dialog
+        ref={credits}
+        className="credits"
+        aria-labelledby="credits-title"
+        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      >
+        <form method="dialog" className="window">
+          <button type="submit" className="close" aria-label="크레딧 닫기" />
+          <h2><img src="/text/credits-button-text.png" alt="크레딧" /></h2>
+          <img className="credits-logo" src="/team-logo.png" width={1024} height={1722} alt="슬라임 노동조합 로고" />
+          <p id="credits-title"><b>슬라임 노동조합</b>이정민 · 윤정호</p>
+          <dl>
+            {tools.map(([what, name, href]) => (
+              <div key={name}>
+                <dt>{what}</dt>
+                <dd><a href={href} target="_blank" rel="noreferrer">{name} <img src="/ui/link.png" alt="" /></a></dd>
+              </div>
+            ))}
+          </dl>
+        </form>
+      </dialog>
     </main>
   );
 }

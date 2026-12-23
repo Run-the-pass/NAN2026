@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PixelGrid from "./PixelGrid";
 import { GlobalSoundEffects } from "./SoundEffects";
 import Splash from "./Splash";
 
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
     images: [{
       url: "/og.png",
       width: 1200,
-      height: 630,
+      height: 632,
       alt: "슬라임 레스토랑 홈 화면",
     }],
   },
@@ -36,8 +37,8 @@ export const metadata: Metadata = {
     images: ["/og.png"],
   },
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
   },
 };
 
@@ -49,6 +50,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
+        <PixelGrid />
         <GlobalSoundEffects />
         <div className="game-viewport">
           <Splash />

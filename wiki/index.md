@@ -1,7 +1,7 @@
 ---
 type: project
 status: current
-updated: 2026-08-25
+updated: 2026-12-23
 sources:
   - raw/project-brief.md
   - raw/home/home_reference.png
@@ -45,7 +45,7 @@ sources:
 
 - [Unity 씬·해상도 재구성 계획](plan-unity-scene-resolution-rebuild.md) — FrontEnd/Game 직렬화, 동적 프리팹 분리와 고해상도 재구성 완료 범위.
 
-- [프로젝트](project.md) — 현재 식당 조리 흐름, 조작 경계, 구현 상태와 제외 범위.
+- [프로젝트](project.md) — 현재 규칙과 화면, 수치 원본과 코드 지도, 열린 질문, 제거한 범위.
 - [3분 마도서 제작 펀테스트](fun-test.md) — 이전 마도서 프로토타입 기준과 보류 항목.
 - [음성 사전·푸시투토크·공방 맵 보정 계획](plan-voice-push-to-talk-map.md) — 음성 오인식 보정, 스페이스바 입력 전환, 고정 맵 시각 보정의 범위와 완료 조건.
 - [음성 인식 실험실 계획](plan-voice-lab.md) — 초기 STT·로컬 사전·Gemini 비교 계획. Gemini 텍스트 재분석 범위가 대체됨.
@@ -108,8 +108,14 @@ sources:
 - [타일 경로 이동 애니메이션 계획](plan-grid-movement-path-animation-2026-08-10.md) — BFS 최단 경로를 보존해 슬라임이 설비를 직선으로 관통하지 않고 타일 중심을 따라 이동하는 범위.
 - [홈 크레딧 계획](plan-home-credits-2026-08-10.md) — 홈 크레딧 버튼과 팀·음악·효과음 제작 표기 범위.
 - [튜토리얼 물 이동·크레딧·경로 모션 보정 계획](plan-tutorial-water-credits-motion-2026-08-10.md) — 퐁당이 선행 이동 차단, 크레딧 등장 효과와 연속 경로 모션 범위.
-- [Unity 모바일 포트 계획](plan-unity-mobile-port.md) — Phase 0–3.1 구현 상태, 웹 시각 에셋·번들 글꼴 이식과 남은 모바일 실기기 검증.
+- [Unity 모바일 포트 계획](plan-unity-mobile-port.md) — Phase 0–3.2 구현 상태와 모바일 UI·9-slice·설정 프리팹 보정 범위.
 - [웹판 모바일 UI·버그 보정](plan-web-mobile-audit-2026-09-07.md) — 가로 고정 표시, 회전 좌표 보정, 작은 화면 UI와 입력·재도전 버그 검증.
+- [전면 정비 계획](plan-overhaul-2026-12.md) — 2026-12 코드 정리·그림·QA 엔진·UI·Unity 정비의 범위와 진행 상태.
+- [룰·밸런싱 엔진·연출·에셋 보완 계획](plan-polish-2026-12.md) — 이어서 조리하기, 새 배치와 제한 턴, QA 목표 검사, 연출과 그림 보완, Unity판 반영. 완료 결과 포함.
+- [밸런스 보고서](report-balance-2026-12.html) — 배치와 제한 턴을 고치기 전과 뒤의 스테이지 난이도, 헤매는 구간, 규칙별 판정과 남은 일.
+- [학습 기록과 표본 확대 결과](report-learning-2026-12.md) — 정책 학습 23,400판, 조건별 3,000판 재측정, 웹·C# 대조 3,000건의 목적과 한계.
+- [맵과 레시피를 함께 평가하는 QA 계획](plan-ppo-2026-12.md) — PPO 학습, 후보 132개 비교와 새 시드 확인의 범위와 평가 방법. 구현 완료.
+- [PPO 난이도·맵 후보 보고서](report-ppo-2026-12.html) — 스테이지 2가 쉬운 원인(감자 상자), 순서가 맞는 배치와 제한 턴, 음식별 품, 학습 결과와 한계.
 - [작업 로그](log.md) — ingest, 계획, 구현, 검증의 시간순 기록.
 
 원문: [감자·도마·접시 에셋](../raw/assets_0/), [화면 문구 이미지](../raw/text/), [추가본 정리](../raw/%EC%B6%94%EA%B0%80%EB%B3%B8_%EC%A0%95%EB%A6%AC/) (덱 `raw/추가본.pptx`의 화면별 기획과 2026-08-02 확정·미정), [클로드 담당 작업: 주문과 화재](../raw/%ED%81%B4%EB%A1%9C%EB%93%9C_%EB%8B%B4%EB%8B%B9_%EC%9E%91%EC%97%85_%EC%A3%BC%EB%AC%B8%EA%B3%BC_%ED%99%94%EC%9E%AC.md), [프로젝트 브리프](../raw/project-brief.md), [홈 화면 v2 참고 이미지](../raw/home%20v2/home_reference.png), [홈 화면 v2 에셋](../raw/home%20v2/), [성장 선택 카드 참고 이미지](../raw/references/upgrade-choice-cards.png), [슬라임 스탯·가격·패널티](../raw/slime-stats-pricing-and-penalties.md), [펀테스트 변경 사항](../raw/fun-test-design-changes.md), [음성인식 시스템 논의](../raw/voice-command-discussion-summary-revised.md), [자원·제작 시스템 기획](../raw/slime-workshop-resource-production-design.md), [그릇·테이블·편의 선택 추가 명세](../raw/%E1%84%80%E1%85%B3%E1%84%85%E1%85%B3%E1%86%BA_%E1%84%90%E1%85%A6%E1%84%8B%E1%85%B5%E1%84%87%E1%85%B3%E1%86%AF_%E1%84%91%E1%85%A7%E1%86%AB%E1%84%8B%E1%85%B4%E1%84%89%E1%85%A5%E1%86%AB%E1%84%90%E1%85%A2%E1%86%A8_%E1%84%8E%E1%85%AE%E1%84%80%E1%85%A1_%E1%84%86%E1%85%A7%E1%86%BC%E1%84%89%E1%85%A6.md)

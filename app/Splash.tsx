@@ -14,7 +14,7 @@ const OUT_MS = 520;
 // 느린 회선에서 그림 하나가 안 오면 첫 화면이 영영 안 열린다. 여기까지만
 // 기다리고 넘어간다. 못 받은 것은 예전처럼 필요할 때 받는다.
 const MAX_MS = 12000;
-const SPLASH_END_EVENT = "slime-restaurant-splash-end";
+export const SPLASH_END_EVENT = "slime-restaurant-splash-end";
 
 // 그림 하나를 받아 둔다. 실패해도 첫 화면을 막지 않는다.
 const fetchImage = (src: string) =>
@@ -40,7 +40,7 @@ export default function Splash() {
     if (!show) return;
     let alive = true;
 
-    // 도장 소리는 그림 7 MB와 같은 줄에서 내려온다. 미리 받아 두지 않으면
+    // 도장 소리는 그림과 같은 줄에서 내려온다. 미리 받아 두지 않으면
     // 정작 찍히는 순간에 아직 안 와 있다. 다 받을 때까지 붙잡아 둔다.
     const warm = new Audio(`/sfx/${STAMP_SFX}`);
     warm.preload = "auto";
@@ -101,7 +101,6 @@ export default function Splash() {
         start();
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="splash-logo" src="/team-logo.png" width={1024} height={1722} alt="슬라임 노동조합" />
       <span className="splash-start">화면을 눌러 시작</span>
     </button>
